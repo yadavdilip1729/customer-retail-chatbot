@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShopAssist</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #f3f4f8; color: #172033; }
+  main { max-width: 720px; margin: 0 auto; height: 100dvh; display: flex; flex-direction: column; background: #fff; }
+  header { padding: 12px 16px; background: #3730a3; color: #fff; display: flex; justify-content: space-between; align-items: center; }
+  h1 { font-size: 1.1rem; margin: 0; }
+  form { display: flex; gap: 8px; padding: 12px; flex-wrap: wrap; }
+  input { flex: 1; min-width: 160px; padding: 10px; border: 1px solid #9aa3b8; border-radius: 8px; font-size: 1rem; }
+  button { padding: 10px 14px; border: 0; border-radius: 8px; background: #3730a3; color: #fff; cursor: pointer; font-size: .95rem; }
+  button.ghost { background: #e6e8f5; color: #172033; }
+  button:disabled { opacity: .5; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #f59e0b; }
+  #log { flex: 1; overflow-y: auto; padding: 12px; }
+  .msg { max-width: 85%; padding: 10px 12px; border-radius: 12px; margin: 6px 0; white-space: pre-wrap; }
+  .bot { background: #eef0f8; }
+  .user { background: #3730a3; color: #fff; margin-left: auto; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+  .card { border: 1px solid #d5d9e6; border-radius: 10px; padding: 10px; font-size: .9rem; }
+  .meta { font-size: .75rem; color: #5b647a; }
+  .bar { display: flex; gap: 8px; padding: 0 12px; flex-wrap: wrap; }
+  .label { position: absolute; left: -9999px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>ShopAssist</h1><button class="ghost" id="logout" hidden>Sign out</button></header>
+
+  <form id="login">
+    <label class="label" for="email">Email</label>
+    <input id="email" type="email" placeholder="Email" value="avengers-team8@example.com" required autocomplete="username">
+    <label class="label" for="password">Password</label>
+    <input id="password" type="password" placeholder="Password" required autocomplete="current-password">
+    <button>Sign in</button>
+  </form>
+
+  <div id="log" role="log" aria-live="polite" aria-label="Conversation"></div>
+
+  <div class="bar" id="actions" hidden>
+    <button class="ghost" data-ask="Recommend something for me">Recommend for me</button>
+    <button class="ghost" data-ask="Where is my latest order?">Track order</button>
+    <button class="ghost" id="agent">Talk to a person</button>
+    <button class="ghost" id="up" aria-label="Helpful">&#128077;</button>
+    <button class="ghost" id="down" aria-label="Not helpful">&#128078;</button>
+  </div>
+  <form id="chat" hidden>
+    <label class="label" for="text">Message</label>
+    <input id="text" maxlength="1000" placeholder="Ask about products, orders or returns" required>
+    <button id="send">Send</button>
+  </form>
+</main>
+<script>
+  let token = null, conversationId = null;
+  const $ = id => document.getElementById(id);
+
+  function add(tag, cls, text, parent = $('log')) {
+    const e = document.createElement(tag);
+    e.className = cls;
+    if (text) e.textContent = text;   // textContent only: replies are never rendered as HTML
+    parent.appendChild(e);
+    $('log').scrollTop = $('log').scrollHeight;
+    return e;
+  }
+
+  async function api(path, body) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    const res = await fetch(path, { method: 'POST', headers, body: JSON.stringify(body) });
+    const data = res.status === 204 ? {} : await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Request failed (' + res.status + ')');
+    return data;
+  }
+
+  function signedIn(on) {
+    $('login').hidden = on;
+    ['chat', 'actions', 'logout'].forEach(id => $(id).hidden = !on);
+  }
+
+  async function send(message) {
+    add('div', 'msg user', message);
+    $('send').disabled = true;
+    const waiting = add('div', 'msg bot', 'Thinking...');
+    try {
+      const r = await api('/api/chat', { message, conversationId });
+      conversationId = r.conversationId;
+      waiting.textContent = r.reply;
+      if (r.products.length) {
+        const grid = add('div', 'cards');
+        r.products.forEach(p => {
+          const card = add('div', 'card', null, grid);
+          add('strong', '', p.name, card);
+          add('div', '', 'Rs ' + p.price + (p.inStock ? '' : ' (out of stock)'), card);
+          add('div', 'meta', p.brand + ' · ' + p.rating + ' stars', card);
+        });
+      }
+      add('div', 'meta', r.intent + (r.toolsUsed.length ? ' · used: ' + r.toolsUsed.join(', ') : ''));
+    } catch (e) {
+      waiting.textContent = e.message;
+    } finally {
+      $('send').disabled = false;
+      $('text').focus();
+    }
+  }
+
+  async function act(run, done) {
+    try { await run(); add('div', 'msg bot', done); }
+    catch (e) { add('div', 'msg bot', e.message); }
+  }
+
+  $('login').onsubmit = async e => {
+    e.preventDefault();
+    try {
+      const r = await api('/api/auth/login', { email: $('email').value, password: $('password').value });
+      token = r.token;
+      $('password').value = '';
+      $('log').textContent = '';
+      signedIn(true);
+      add('div', 'msg bot', 'Hi ' + r.name + '! How can I help? (Demo data; CRM and order system are mocked.)');
+    } catch (err) { add('div', 'msg bot', err.message); }
+  };
+  $('chat').onsubmit = e => { e.preventDefault(); const t = $('text').value.trim(); $('text').value = ''; if (t) send(t); };
+  document.querySelectorAll('[data-ask]').forEach(b => b.onclick = () => send(b.dataset.ask));
+  $('agent').onclick = () => act(() => api('/api/chat/escalations',
+      { reason: 'Customer pressed Talk to a person', conversationId }), 'A support agent has been notified.');
+  const rate = helpful => () => conversationId
+      ? act(() => api('/api/chat/feedback', { conversationId, helpful }), 'Thanks for the feedback.')
+      : add('div', 'msg bot', 'Send a message first, then rate the conversation.');
+  $('up').onclick = rate(true);
+  $('down').onclick = rate(false);
+  $('logout').onclick = () => { token = conversationId = null; $('log').textContent = ''; signedIn(false); };
+</script>
+</body>
+</html>

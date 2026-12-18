@@ -1,0 +1,32 @@
+server:
+  port: ${SERVER_PORT:8080}
+  address: 127.0.0.1
+
+spring:
+  config:
+    import: "optional:file:.env[.properties]"   # local keys; works from IntelliJ too
+  datasource:
+    url: jdbc:h2:mem:retail;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+  h2:
+    console:
+      enabled: ${H2_CONSOLE:false}
+
+llm:
+  base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+  api-key: ${OPENAI_API_KEY:}          # never put the key in this file
+  model: ${OPENAI_MODEL:gpt-4.1-mini}
+  fallback-model: ${OPENAI_FALLBACK_MODEL:}
+  timeout-seconds: 45
+
+app:
+  # Signing secret for login tokens (32+ characters). A random one is generated if empty.
+  jwt-secret: ${JWT_SECRET:}
+  token-minutes: 120
+  # Password of the SYNTHETIC demo users only.
+  demo-password: ${DEMO_PASSWORD:Demo@12345}

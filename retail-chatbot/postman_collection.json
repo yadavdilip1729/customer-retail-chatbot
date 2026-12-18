@@ -1,0 +1,43 @@
+{
+  "info": { "name": "Retail Chatbot", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "demoPassword", "value": "Demo@12345" },
+    { "key": "token", "value": "" },
+    { "key": "agentToken", "value": "" },
+    { "key": "conversationId", "value": "" },
+    { "key": "returnId", "value": "1" }
+  ],
+  "item": [
+    { "name": "01 Login (customer)", "event": [{ "listen": "test", "script": { "exec": ["pm.collectionVariables.set('token', pm.response.json().token);"] } }],
+      "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/auth/login", "body": { "mode": "raw", "raw": "{\"email\":\"avengers-team8@example.com\",\"password\":\"{{demoPassword}}\"}" } } },
+    { "name": "02 Chat: product under 5000", "event": [{ "listen": "test", "script": { "exec": ["pm.collectionVariables.set('conversationId', pm.response.json().conversationId);"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/chat", "body": { "mode": "raw", "raw": "{\"message\":\"I need product info for something less than 5,000\"}" } } },
+    { "name": "03 Chat: follow-up", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/chat", "body": { "mode": "raw", "raw": "{\"message\":\"Where is my order ORD-1002?\",\"conversationId\":\"{{conversationId}}\"}" } } },
+    { "name": "04 Chat history", "request": { "method": "GET", "url": "{{baseUrl}}/api/chat/{{conversationId}}" } },
+    { "name": "05 Feedback", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/chat/feedback", "body": { "mode": "raw", "raw": "{\"conversationId\":\"{{conversationId}}\",\"helpful\":true}" } } },
+    { "name": "06 Escalate to agent", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/chat/escalations", "body": { "mode": "raw", "raw": "{\"reason\":\"I want to talk to a person\",\"conversationId\":\"{{conversationId}}\"}" } } },
+    { "name": "07 My profile", "request": { "method": "GET", "url": "{{baseUrl}}/api/customers/me" } },
+    { "name": "08 My preferences", "request": { "method": "GET", "url": "{{baseUrl}}/api/customers/me/preferences" } },
+    { "name": "09 Update preferences", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/customers/me/preferences", "body": { "mode": "raw", "raw": "{\"preferredCategories\":[\"Sports\"],\"preferredBrands\":[\"Stride\"],\"maxBudget\":5000}" } } },
+    { "name": "10 Update consent", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/customers/me/consent", "body": { "mode": "raw", "raw": "{\"personalizationConsent\":true}" } } },
+    { "name": "11 Export my data (GDPR)", "request": { "method": "GET", "url": "{{baseUrl}}/api/customers/me/export" } },
+    { "name": "12 Search products", "request": { "method": "GET", "url": "{{baseUrl}}/api/products?maxPrice=5000&category=Electronics" } },
+    { "name": "13 Product by SKU", "request": { "method": "GET", "url": "{{baseUrl}}/api/products/EL-001" } },
+    { "name": "14 Recommendations", "request": { "method": "GET", "url": "{{baseUrl}}/api/recommendations" } },
+    { "name": "15 My orders", "request": { "method": "GET", "url": "{{baseUrl}}/api/orders" } },
+    { "name": "16 One order", "request": { "method": "GET", "url": "{{baseUrl}}/api/orders/ORD-1002" } },
+    { "name": "17 Request return", "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 201) pm.collectionVariables.set('returnId', pm.response.json().id);"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/orders/ORD-1001/returns", "body": { "mode": "raw", "raw": "{\"reason\":\"Item arrived damaged\"}" } } },
+    { "name": "18 FAQs", "request": { "method": "GET", "url": "{{baseUrl}}/api/faqs" } },
+    { "name": "19 Register new customer", "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/auth/register", "body": { "mode": "raw", "raw": "{\"email\":\"new.customer@example.com\",\"password\":\"{{demoPassword}}\",\"name\":\"New Customer\",\"personalizationConsent\":true}" } } },
+    { "name": "20 Login (agent)", "event": [{ "listen": "test", "script": { "exec": ["pm.collectionVariables.set('agentToken', pm.response.json().token);"] } }],
+      "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/auth/login", "body": { "mode": "raw", "raw": "{\"email\":\"agent@example.com\",\"password\":\"{{demoPassword}}\"}" } } },
+    { "name": "21 Agent: open escalations", "request": { "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "method": "GET", "url": "{{baseUrl}}/api/agent/escalations" } },
+    { "name": "22 Agent: pending returns", "request": { "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "method": "GET", "url": "{{baseUrl}}/api/agent/returns" } },
+    { "name": "23 Agent: approve return", "request": { "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/agent/returns/{{returnId}}/decision", "body": { "mode": "raw", "raw": "{\"approve\":true}" } } },
+    { "name": "24 Agent: metrics", "request": { "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "method": "GET", "url": "{{baseUrl}}/api/agent/metrics" } },
+    { "name": "25 Erase my account (GDPR, run last)", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/customers/me" } }
+  ]
+}
